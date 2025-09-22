@@ -1,0 +1,85 @@
+<div class="chatbot-container" [ngClass]="{'open': isOpen()}">
+  <!-- Botón flotante para abrir/cerrar -->
+  <button 
+    *ngIf="!isOpen()"
+    class="chatbot-trigger"
+    (click)="toggleChat()"
+    [disabled]="!hasWeatherData">
+    <i class="pi pi-comment"></i>
+    <span class="trigger-text">Pregúntame sobre el clima</span>
+  </button>
+
+  <!-- Ventana del chat -->
+  <div *ngIf="isOpen()" class="chatbot-window">
+    <!-- Header -->
+    <div class="chatbot-header">
+      <div class="header-content">
+        <i class="pi pi-android text-white text-xl"></i>
+        <span class="header-title">Asistente Climático</span>
+      </div>
+      <button class="close-btn" (click)="toggleChat()">
+        <i class="pi pi-times"></i>
+      </button>
+    </div>
+
+    <!-- Mensajes -->
+    <div class="chatbot-messages" #messagesContainer>
+      <div *ngFor="let message of messages()" 
+           class="message"
+           [ngClass]="{'user-message': message.role === 'user', 'bot-message': message.role === 'assistant'}">
+        
+        <div class="message-content">
+          <div class="message-bubble" [innerHTML]="formatMessage(message.content)">
+          </div>
+          <div class="message-time">
+            {{ formatTime(message.timestamp!) }}
+          </div>
+        </div>
+      </div>
+
+      <!-- Indicador de escritura -->
+      <div *ngIf="isTyping()" class="message bot-message">
+        <div class="message-content">
+          <div class="message-bubble typing-indicator">
+            <div class="typing-dots">
+              <span></span>
+              <span></span>
+              <span></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Input área -->
+    <div class="chatbot-input">
+      <div class="input-container">
+        <input 
+          type="text" 
+          [(ngModel)]="currentMessage"
+          (keyup.enter)="sendMessage()"
+          [disabled]="isTyping()"
+          placeholder="Pregúntame sobre el clima para tu actividad..."
+          class="message-input"
+          #messageInput>
+        
+        <button 
+          (click)="sendMessage()"
+          [disabled]="!currentMessage.trim() || isTyping()"
+          class="send-btn">
+          <i class="pi pi-send"></i>
+        </button>
+      </div>
+
+      <!-- Sugerencias rápidas -->
+      <div class="quick-suggestions" *ngIf="messages().length === 0">
+        <button 
+          *ngFor="let suggestion of quickSuggestions"
+          (click)="sendQuickMessage(suggestion)"
+          class="suggestion-btn">
+          {{ suggestion }}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>  

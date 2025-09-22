@@ -1,0 +1,180 @@
+<div class="p-4 space-y-6">
+  <h1 class="text-2xl font-bold text-gray-800 dark:text-white">Actividad de Caminata</h1>
+  
+  <app-map-info
+        [config]="mapConfig"
+        [showControls]="true"
+        [showPositionInfo]="true"
+        [mapHeight]="'h-96'"
+        (positionSelected)="onPositionSelected($event)"
+        (mapMoved)="onMapMoved($event)">
+  </app-map-info>
+
+  <!-- Panel de configuración del evento -->
+  <p-card>
+      <div class="text-center mb-6">
+        <h3 class="text-xl font-bold mb-2">Configuración del Evento</h3>
+        <div class="w-16 h-1 bg-green-500 mx-auto rounded"></div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+        <!-- Fecha del evento -->
+        <div>
+          <label class="block text-sm font-medium mb-2">Fecha del Evento</label>
+          <div class="card flex justify-center">
+            <p-datepicker 
+              [(ngModel)]="date"
+              [minDate]="minDate"
+              [maxDate]="maxDate"
+              selectionMode="single"
+              placeholder="Selecciona fecha"
+              class="w-full" />
+          </div>
+        </div>
+
+        <!-- Hora de inicio -->
+        <div>
+          <label class="block text-sm font-medium mb-2">Hora de Inicio</label>
+          <input 
+            type="time" 
+            [(ngModel)]="startTime"
+            class="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+        </div>
+
+        <!-- Hora de fin -->
+        <div>
+          <label class="block text-sm font-medium mb-2">Hora de Fin</label>
+          <input 
+            type="time" 
+            [(ngModel)]="endTime"
+            class="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+        </div>
+      </div>
+
+      <div class="text-center">
+        <p-button 
+          label="Obtener Pronóstico"
+          icon="pi pi-cloud"
+          [loading]="isLoading()"
+          [disabled]="!selectedPosition() || !date"
+          (onClick)="getWeatherForecast()"
+          size="large"
+          class="px-8">
+        </p-button>
+      </div>
+    </p-card>
+
+  <!-- Resultados del pronóstico -->
+  <div *ngIf="weatherData() || errorMessage() || isLoading()">
+    <p-card>
+        <div class="text-center mb-6">
+          <h3 class="text-xl font-bold mb-2">Pronóstico de Condiciones</h3>
+          <div class="w-16 h-1 bg-orange-500 mx-auto rounded"></div>
+          <p-selectbutton class="mt-4" 
+          [options]="stateOptions" 
+          [(ngModel)]="value" 
+          optionLabel="label" 
+          optionValue="value" 
+          aria-labelledby="basic" />
+        </div>
+
+        <!-- Mensaje de error -->
+        <p-message 
+          *ngIf="errorMessage()" 
+          severity="error" 
+          [text]="errorMessage()!"
+          class="mb-4">
+        </p-message>
+
+        <!-- Loading -->
+        <div *ngIf="isLoading()" class="text-center py-8">
+          <i class="pi pi-spin pi-spinner text-4xl text-blue-500"></i>
+          <p class="mt-2 text-gray-600">Obteniendo pronóstico del clima...</p>
+        </div>
+
+        <!-- Datos del pronóstico -->
+        <div *ngIf="weatherData() && !isLoading()" class="space-y-6">
+          
+          <!-- Charts visuales -->
+          <div *ngIf="value === 'graficas'" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Chart 1: Temperatura y Humedad -->
+            <div class="card">
+              <h4 class="text-lg font-semibold mb-4 text-center">Temperatura y Humedad</h4>
+              <p-chart 
+                type="line" 
+                [data]="temperatureChartData" 
+                [options]="temperatureChartOptions" 
+                class="h-[25rem]" />
+            </div>
+
+            <!-- Chart 2: Viento y Precipitación -->
+            <div class="card">
+              <h4 class="text-lg font-semibold mb-4 text-center">Viento y Precipitación</h4>
+              <p-chart 
+                type="line" 
+                [data]="chartData" 
+                [options]="chartOptions" 
+                class="h-[25rem]" />
+            </div>
+          </div>
+
+          <!-- Tabla de datos por hora -->
+          <div *ngIf="value === 'tabla'">
+            <h4 class="text-lg font-semibold mb-4">Datos Detallados por Hora</h4>
+            <p-table [value]="weatherData()!.time" [scrollable]="true" scrollHeight="300px">
+              <ng-template pTemplate="header">
+                <tr>
+                  <th>Hora</th>
+                  <th>Temperatura (°C)</th>
+                  <th>Viento (km/h)</th>
+                  <th>Humedad (%)</th>
+                  <th>Precipitación (mm)</th>
+                </tr>
+              </ng-template>
+              <ng-template pTemplate="body" let-time let-i="rowIndex">
+                <tr class="hover:bg-gray-50">
+                  <td>{{ formatTime(time) }}</td>
+                  <td>{{ weatherData()!.temp[i] | number: '1.1-1' }}</td>
+                  <td>{{ weatherData()!.wind[i] | number: '1.1-1' }}</td>
+                  <td>{{ weatherData()!.humidity[i] | number: '1.1-1' }}</td>
+                  <td>{{ weatherData()!.precipitation[i] | number: '1.1-1' }}</td>
+                </tr>
+              </ng-template>
+            </p-table>
+            <p class="text-center text-sm text-gray-500 mt-2">
+              Los datos del pronóstico están disponibles hasta 16 días en el futuro.
+            </p>
+          </div>
+
+          <!-- Probabilidades de incomodidad -->
+          <div *ngIf="probabilities().length > 0  ">
+            <h4 class="text-lg font-semibold mb-4">Probabilidad de Incomodidad</h4>
+            <div class="space-y-4">
+              <div *ngFor="let prob of probabilities()" class="space-y-2">
+                <div class="flex justify-between items-center text-sm">
+                  <span class="font-semibold  ">{{ prob.label }}</span>
+                  <span>{{ prob.percentage | number: '1.0-0' }}%</span>
+                </div>
+                <p-progressBar 
+                  [value]="prob.percentage"
+                  [style]="{'background-color': '#e5e7eb'}"
+                  [color]="prob.color">
+                </p-progressBar>
+              </div>
+            </div>
+          </div>
+        </div>
+      </p-card>
+    </div>
+
+    <!-- Chatbot -->
+    <app-chatbot
+      [weatherData]="weatherData()"
+      [date]="date || null"
+      [startTime]="startTime"
+      [endTime]="endTime"
+      [activity]="selectedEventType"
+      [probabilities]="probabilities()">
+    </app-chatbot>
+
+</div>
